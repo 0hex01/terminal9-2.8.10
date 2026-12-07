@@ -1,15 +1,15 @@
 {
-  "name": "terminal9",
-  "version": "2.8.9",
+  "name": "@0hex01/terminal9",
+  "version": "2.8.10",
   "description": "A security-hardened Linux terminal emulator",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/0hex01/terminal9-2.8.9.git"
+    "url": "git+https://github.com/0hex01/terminal9-2.8.10.git"
   },
   "homepage": "https://terminal9.neocities.org",
   "bugs": {
-    "url": "https://github.com/0hex01/terminal9-2.8.9/issues"
+    "url": "https://github.com/0hex01/terminal9-2.8.10/issues"
   },
   "keywords": [
     "terminal",
@@ -26,7 +26,7 @@
     "x64"
   ],
   "files": [
-    "terminal9_2.8.9_amd64.deb",
+    "terminal9_2.8.10_amd64.deb",
     "README.md",
     "PLUGINS.md",
     "RAM.md",
@@ -41,8 +41,5 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "author": "0hex01 <0hex01@primarymail.org>",
-  "dependencies": {
-    "@0hex01/terminal9": "^2.8.9"
-  }
+  "author": "0hex01 <0hex01@primarymail.org>"
 }

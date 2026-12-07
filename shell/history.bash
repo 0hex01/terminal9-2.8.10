@@ -19,30 +19,74 @@ _terminal9_history_key() {
     )
 }
 
+# Heuristic mirror of the vault's looks_secret(): used only to warn before a
+# command line runs. The vault remains authoritative for what gets saved.
+_terminal9_looks_secret() {
+    local cmd=${1,,} re
+    [[ $cmd == *"-----begin "*private*"key-----"* ]] && return 0
+    re='(api[_-]?key|api[_-]?token|access[_-]?(key|token)([_-]?id)?|refresh[_-]?token|auth[_-]?(key|token)|client[_-]?secret|secret[_-]?(access[_-]?key|key|token)|private[_-]?(key|token)|password|passwd|passphrase|authorization|proxy[_-]?authorization|credentials?|cookie|session[_-]?(token|id|key)|csrf[_-]?token|xsrf[_-]?token|personal[_-]?access[_-]?token|token|pat|bearer|jwt|secret)[a-z0-9_]*[[:space:]]*[:=][[:space:]]*[^[:space:],;]'
+    [[ $cmd =~ $re ]] && return 0
+    re='--(password|passwd|passphrase|token|api[_-]?(key|token)|access[_-]?(key|token)([_-]?id)?|secret[_-]?(access[_-]?(key|string)|key|token)|refresh[_-]?token|session[_-]?token|auth[_-]?token|client[_-]?secret|authorization|credential|bearer|private[_-]?key|cookie)[[:space:]]+[^[:space:]]'
+    [[ $cmd =~ $re ]] && return 0
+    [[ $cmd == *sshpass*' -p'* ]] && return 0
+    re='(mysql|mariadb)[^;]*[[:space:]]-p[^[:space:]]'
+    [[ $cmd =~ $re ]] && return 0
+    re='(--user(name)?|-u)[[:space:]]+[^:[:space:]]+:[^[:space:]]+'
+    [[ $cmd =~ $re ]] && return 0
+    re='[a-z][a-z0-9+.-]*://[^/[:space:]:@]+:[^/[:space:]@]+@'
+    [[ $cmd =~ $re ]] && return 0
+    re='(proxy-)?authorization[[:space:]]*:[[:space:]]*(bearer|basic)[[:space:]]+[^[:space:]]'
+    [[ $cmd =~ $re ]] && return 0
+    re='gh[pousr]_[a-z0-9]{12}|github_pat_[a-z0-9_]{12}|glpat-[a-z0-9_-]{12}|xox[baprs]-[a-z0-9-]{8}|akia[0-9a-z]{16}|aiza[a-z0-9_-]{30}|ya29\.[a-z0-9_-]{20}|(sk|rk)_(live|test)_[a-z0-9]{12}|sk-[a-z0-9-]{24}|eyj[a-z0-9_-]{8}\.[a-z0-9_-]{8}\.[a-z0-9_-]{8}'
+    [[ $cmd =~ $re ]] && return 0
+    return 1
+}
+
 _terminal9_history_sync() {
     [[ ${_terminal9_history_in-} && -o history ]] || return 0
-    local last cmd ack event_number
+    local line cmd ack event_number last
     # The history number and entry come from Bash, after HISTIGNORE/HISTCONTROL.
-    # A sentinel preserves trailing newlines through command substitution.
-    last=$(HISTTIMEFORMAT= builtin history 1; printf .)
-    last=${last%$'\n.'}
-    [[ $last != "$_terminal9_history_last" ]] || return 0
-    _terminal9_history_last=$last
-    [[ $last =~ ^[[:blank:]]*[0-9]+[\*\ ][[:blank:]](.*)$ ]] || return 0
-    cmd=${BASH_REMATCH[1]}
-    [[ $cmd ]] || return 0
-    if ! printf '%s\0' "$cmd" >&"$_terminal9_history_in" ||
-       ! IFS= read -r -d '' -u "$_terminal9_history_out" ack; then
-        printf '%s\n' 'Terminal9: history saving stopped; this shell will not write plaintext.' >&2
-        unset _terminal9_history_in
-        unset TERMINAL9_HISTORY_SESSION_ACTIVE
-    elif [[ $ack == S ]] &&
-         [[ $last =~ ^[[:blank:]]*([0-9]+)[\*\ ][[:blank:]] ]]; then
-        event_number=${BASH_REMATCH[1]}
-        history -d "$event_number"
-        _terminal9_history_last=$(HISTTIMEFORMAT= builtin history 1; printf .)
-        _terminal9_history_last=${_terminal9_history_last%$'\n.'}
-    fi
+    # A paste or function can add several entries between prompts; send every
+    # entry newer than the last synced event, not only the newest one.
+    local -a nums=() cmds=()
+    local cur_num='' cur_cmd=''
+    while IFS= read -r line; do
+        if [[ $line =~ ^[[:blank:]]*([0-9]+)[\*\ ][[:blank:]](.*)$ ]]; then
+            [[ $cur_num ]] && { nums+=("$cur_num"); cmds+=("$cur_cmd"); }
+            cur_num=${BASH_REMATCH[1]}
+            cur_cmd=${BASH_REMATCH[2]}
+        elif [[ $cur_num ]]; then
+            cur_cmd+=$'\n'$line
+        fi
+    done < <(HISTTIMEFORMAT= builtin history)
+    [[ $cur_num ]] && { nums+=("$cur_num"); cmds+=("$cur_cmd"); }
+    local last_num=${_terminal9_history_last_num:-0}
+    local -a blocked=()
+    local i
+    for (( i=0; i<${#nums[@]}; i++ )); do
+        event_number=${nums[i]}
+        (( event_number > last_num )) || continue
+        last_num=$event_number
+        cmd=${cmds[i]}
+        [[ $cmd ]] || continue
+        if ! printf '%s\0' "$cmd" >&"$_terminal9_history_in" ||
+           ! IFS= read -r -d '' -u "$_terminal9_history_out" ack; then
+            printf '%s\n' 'Terminal9: history saving stopped; this shell will not write plaintext.' >&2
+            unset _terminal9_history_in
+            unset TERMINAL9_HISTORY_SESSION_ACTIVE
+            _terminal9_history_last_num=$last_num
+            return 0
+        elif [[ $ack == S ]]; then
+            blocked+=("$event_number")
+        fi
+    done
+    for (( i=${#blocked[@]}-1; i>=0; i-- )); do
+        history -d "${blocked[i]}"
+    done
+    # Deletions renumber the list; resync the marker from the current tail.
+    last=$(HISTTIMEFORMAT= builtin history 1)
+    [[ $last =~ ^[[:blank:]]*([0-9]+) ]] && last_num=${BASH_REMATCH[1]}
+    _terminal9_history_last_num=$last_num
     return 0
 }
 
@@ -102,8 +146,9 @@ _terminal9_history_open() {
     while IFS= read -r -d '' -u "$_terminal9_history_out" entry; do
         if [[ $entry ]]; then saved+=("$entry"); continue; fi
         _terminal9_history_load "$legacy" "${saved[@]}"
-        _terminal9_history_last=$(HISTTIMEFORMAT= builtin history 1; printf .)
-        _terminal9_history_last=${_terminal9_history_last%$'\n.'}
+        local _last
+        _last=$(HISTTIMEFORMAT= builtin history 1)
+        [[ $_last =~ ^[[:blank:]]*([0-9]+) ]] && _terminal9_history_last_num=${BASH_REMATCH[1]}
         PROMPT_COMMAND+=('_terminal9_history_sync')
         export TERMINAL9_HISTORY_SESSION_ACTIVE=1
         return 0

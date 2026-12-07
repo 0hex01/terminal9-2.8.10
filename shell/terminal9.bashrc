@@ -160,4 +160,23 @@ function _terminal9_history_clear_position_prompt {
 }
 blehook PRECMD+='_terminal9_history_clear_position_prompt'
 
+# Ask before running a command line that looks like it contains a secret.
+# Pressing Enter again on the unchanged buffer is the confirmation; the command
+# still will not be saved to encrypted history. Disable with
+# TERMINAL9_CONFIRM_SECRETS=0.
+ble/function#advice around ble/widget/default/accept-line '
+    if [[ ${TERMINAL9_CONFIRM_SECRETS:-1} != 0 ]] &&
+       declare -F _terminal9_looks_secret >/dev/null &&
+       _terminal9_looks_secret "$_ble_edit_str" &&
+       [[ $_ble_edit_str != "${_terminal9_secret_ack-}" ]]; then
+        _terminal9_secret_ack=$_ble_edit_str
+        ble/widget/print "Terminal9: command looks like it may contain a secret; press Enter again to run it anyway. It still will not be saved to history."
+        ble/widget/bell
+        ADVICE_EXIT=0
+        return 0
+    fi
+    _terminal9_secret_ack=
+    ble/function#advice/do
+'
+
 ble-attach

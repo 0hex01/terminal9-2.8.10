@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.8.10
+
+- Ship the npm package under the scoped @0hex01/terminal9 name only; the
+  unscoped terminal9 package is retired.
+- Fix history sync skipping commands added between prompts: a multi-line paste
+  or function now sends every new entry to the encrypted session, so
+  secret-looking commands are filtered and deleted from recall as intended.
+- Ask for confirmation before running a command line that looks like it
+  contains a secret: the first Enter shows a warning, and a second Enter on the
+  unchanged buffer runs it anyway. It still will not be saved to history.
+  Disable the prompt with TERMINAL9_CONFIRM_SECRETS=0.
+
 ## 2.8.9
 
 - Show a "Created by 0hex01" credit line at the top of every interactive
