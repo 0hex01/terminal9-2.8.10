@@ -1,14 +1,16 @@
 {
-  "name": "@0hex01/terminal9",
-  "version": "2.8.8",
-  "description": "Terminal9 - Linux terminal emulator (GTK 3 + VTE) with tabs, split panes, embedded ClientWeb browsing, Bash plugins, encrypted history, per-pane network isolation, and sandbox modes. Distributed as a self-contained amd64 .deb.",
+  "name": "terminal9",
+  "version": "2.8.9",
+  "description": "A security-hardened Linux terminal emulator",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/0hex01/terminal9-2.8.5.git"
+    "url": "git+https://github.com/0hex01/terminal9-2.8.9.git"
   },
-  "homepage": "https://terminal9.neocities.org/",
-  "bugs": "https://github.com/0hex01/terminal9-2.8.5/issues",
+  "homepage": "https://terminal9.neocities.org",
+  "bugs": {
+    "url": "https://github.com/0hex01/terminal9-2.8.9/issues"
+  },
   "keywords": [
     "terminal",
     "terminal-emulator",
@@ -24,7 +26,7 @@
     "x64"
   ],
   "files": [
-    "terminal9_2.8.8_amd64.deb",
+    "terminal9_2.8.9_amd64.deb",
     "README.md",
     "PLUGINS.md",
     "RAM.md",
@@ -34,5 +36,13 @@
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
+  },
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "0hex01 <0hex01@primarymail.org>",
+  "dependencies": {
+    "@0hex01/terminal9": "^2.8.9"
   }
 }

@@ -22,7 +22,7 @@ integration, and the privileged network broker, and declares its own
 dependencies:
 
 ```sh
-sudo apt install ./terminal9_2.8.8_amd64.deb
+sudo apt install ./terminal9_2.8.9_amd64.deb
 ```
 
 That single command installs everything and activates the network broker
@@ -233,7 +233,7 @@ sudo apt install build-essential pkg-config libgtk-3-dev libvte-2.91-dev \
   qemu-system-x86 qemu-utils genisoimage ca-certificates
 make
 ./terminal9
-make package   # builds terminal9_2.8.8_amd64.deb
+make package   # builds terminal9_2.8.9_amd64.deb
 ```
 
 For source installs that need the network broker without the deb, run

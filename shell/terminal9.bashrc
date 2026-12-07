@@ -1,11 +1,23 @@
 # Terminal9 loads this only for interactive Bash panes.
 [[ $- == *i* ]] || return
+_terminal9_credit() {
+    printf '%s\n' 'Created by 0hex01 * https://terminal9.neocities.org * 0hex01@primarymail.org' >&2
+}
+_terminal9_credit
 unset TERMINAL9_HISTORY_SESSION_ACTIVE TERMINAL9_LEGACY_HISTORY_FILE
 _terminal9_legacy=${HISTFILE:-$HOME/.bash_history}
 HISTFILE=
 if [[ -r ~/.bashrc ]]; then
     source ~/.bashrc
 fi
+# The auth prompt and line-editor attach can redraw the pane; show the credit
+# once more, just above the first prompt, then remove this hook.
+_terminal9_credit_once() {
+    PROMPT_COMMAND=("${PROMPT_COMMAND[@]/_terminal9_credit_once}")
+    _terminal9_credit
+    unset -f _terminal9_credit_once _terminal9_credit
+}
+PROMPT_COMMAND+=('_terminal9_credit_once')
 unset TERMINAL9_HISTORY_SESSION_ACTIVE TERMINAL9_LEGACY_HISTORY_FILE
 _terminal9_history_file=${HISTFILE-}
 _terminal9_history_enabled=${HISTFILE+x}

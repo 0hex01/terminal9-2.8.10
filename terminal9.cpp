@@ -3103,7 +3103,7 @@ static void about_dialog()
 {
     gtk_show_about_dialog(GTK_WINDOW(app.window),
                           "program-name", "terminal9",
-                          "version", "2.8.8",
+                          "version", "2.8.9",
                           "comments", "A VTE-based terminal emulator",
                           nullptr);
 }

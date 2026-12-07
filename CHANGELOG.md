@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.8.9
+
+- Show a "Created by 0hex01" credit line at the top of every interactive
+  Terminal9 pane, above the history authentication prompts.
+
 ## 2.8.8
 
 - Reload a confirmed update to an active persistent Bash plugin in the current
