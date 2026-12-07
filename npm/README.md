@@ -22,7 +22,7 @@ integration, and the privileged network broker, and declares its own
 dependencies:
 
 ```sh
-sudo apt install ./terminal9_2.8.7_amd64.deb
+sudo apt install ./terminal9_2.8.8_amd64.deb
 ```
 
 That single command installs everything and activates the network broker
@@ -47,7 +47,8 @@ the same filename, and user plugins load last. Run
 `plugin /path/to/plugin.bash` to persistently copy and load it in the current
 pane. `list plugins` shows loaded plugins, and
 `delete plugins` lets you select a persistent user plugin to remove. Deletion
-removes only that user copy; a same-named project/system plugin may still load.
+removes the user launcher and its registered bundle files/data; a same-named
+project/system plugin may still load.
 Definitions already loaded remain until the current pane closes. See
 [`PLUGINS.md`](PLUGINS.md).
 The Debian package includes a sample plugin at
@@ -232,7 +233,7 @@ sudo apt install build-essential pkg-config libgtk-3-dev libvte-2.91-dev \
   qemu-system-x86 qemu-utils genisoimage ca-certificates
 make
 ./terminal9
-make package   # builds terminal9_2.8.7_amd64.deb
+make package   # builds terminal9_2.8.8_amd64.deb
 ```
 
 For source installs that need the network broker without the deb, run

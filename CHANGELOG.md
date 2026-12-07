@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.8.8
+
+- Reload a confirmed update to an active persistent Bash plugin in the current
+  pane.
+- Add cleanup manifests so `delete plugins` removes registered native modules,
+  helpers, directories, and plugin-specific configuration data. Reject unsafe
+  manifest paths and allow cleanup of orphaned manifests.
+- Stop bundling the legacy WebKit ClientWeb launcher and remove its installed
+  copy when Terminal9 is upgraded.
+
 ## 2.8.7
 
 - Closing a window plugin now closes its takeover window and returns control to

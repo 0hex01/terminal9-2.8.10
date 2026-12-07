@@ -64,7 +64,7 @@ unset _terminal9_plugin_files _terminal9_plugin_i _terminal9_plugin_j
 unset _terminal9_plugin_name _terminal9_plugin_overridden
 
 plugin() {
-    local source_file destination_dir destination temporary answer loaded_file loaded loaded_index
+    local source_file destination_dir destination temporary answer loaded_file loaded loaded_index changed=0
     if [[ $# == 2 && $1 == install ]]; then
         source_file=$2
     elif [[ $# == 1 ]]; then
@@ -99,6 +99,7 @@ plugin() {
         return 1
     fi
     if [[ -e $destination ]] && ! cmp -s -- "$source_file" "$destination"; then
+        changed=1
         read -r -p "Replace persistent plugin ${destination##*/}? [y/N] " answer
         case $answer in
             [yY]|[yY][eE][sS]) ;;
@@ -129,8 +130,18 @@ plugin() {
         fi
     done
     if (( loaded )); then
-        printf 'Installed persistent copy; plugin was already active in this pane: %s\n' \
-            "$destination"
+        if (( changed )); then
+            if source "$destination"; then
+                printf 'Updated and reloaded plugin: %s\n' "$destination"
+            else
+                printf 'Plugin was updated but failed to reload: %s\n' \
+                    "$destination" >&2
+                return 1
+            fi
+        else
+            printf 'Installed persistent copy; plugin was already active in this pane: %s\n' \
+                "$destination"
+        fi
         return 0
     fi
     if source "$destination"; then
@@ -171,17 +182,34 @@ list() {
     done
 }
 
+_terminal9_plugin_safe_leaf() {
+    [[ $1 =~ ^[A-Za-z0-9._-]+$ && $1 != . && $1 != .. ]]
+}
+
 delete() {
     local persistent_dir=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins
-    local -a removable=()
-    local file loaded_file is_loaded index=0 selection answer target
+    local data_root=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugin-data
+    local -a removable=() bundle_files=() bundle_dirs=() data_ids=()
+    local file manifest candidate loaded_file is_loaded index=0 selection answer target
+    local line header_seen=0 kind value extra path
     if [[ $# != 1 || $1 != plugins ]]; then
         printf 'Usage: delete plugins\n' >&2
         return 2
     fi
+    if [[ -L ${persistent_dir%/*} || -L $persistent_dir ||
+          ( -e $persistent_dir && ! -d $persistent_dir ) ]]; then
+        printf 'Terminal9: refusing an unsafe user plugin directory.\n' >&2
+        return 1
+    fi
     for file in "$persistent_dir"/*.bash; do
         [[ -f $file && -r $file && ! -L $file ]] || continue
         removable+=("$file")
+    done
+    for manifest in "$persistent_dir"/*.bash.manifest; do
+        [[ -f $manifest && -r $manifest && ! -L $manifest ]] || continue
+        candidate=${manifest%.manifest}
+        [[ -f $candidate && ! -L $candidate ]] && continue
+        removable+=("$candidate")
     done
     if (( ${#removable[@]} == 0 )); then
         printf 'No persistent user plugins found.\n'
@@ -199,6 +227,8 @@ delete() {
         else
             printf '%d. %s [not loaded in this pane]\n' "$index" "${file##*/}"
         fi
+        [[ -f $file.manifest ]] &&
+            printf '   Registered bundle files/data will also be deleted.\n'
     done
     read -r -p 'Plugin number to delete (Enter to cancel): ' selection
     [[ -n $selection ]] || return 0
@@ -212,16 +242,131 @@ delete() {
         return 2
     fi
     target=${removable[selection - 1]}
-    read -r -p "Permanently delete ${target##*/}? [y/N] " answer
+    if [[ -L $target || ( -e $target && ! -f $target ) ]]; then
+        printf 'Terminal9: refusing an unsafe plugin launcher: %s\n' "$target" >&2
+        return 1
+    fi
+    manifest=$target.manifest
+    bundle_files=()
+    bundle_dirs=()
+    data_ids=()
+
+    if [[ -L $manifest ]]; then
+        printf 'Terminal9: refusing a symlink cleanup manifest: %s\n' \
+            "$manifest" >&2
+        return 1
+    fi
+    if [[ -e $manifest ]]; then
+        if [[ ! -f $manifest || ! -r $manifest ]]; then
+            printf 'Terminal9: invalid cleanup manifest: %s\n' "$manifest" >&2
+            return 1
+        fi
+        while IFS= read -r line || [[ -n $line ]]; do
+            if (( ! header_seen )); then
+                [[ $line == terminal9-plugin-cleanup-v1 ]] || {
+                    printf 'Terminal9: unsupported cleanup manifest: %s\n' \
+                        "$manifest" >&2
+                    return 1
+                }
+                header_seen=1
+                continue
+            fi
+            [[ -z $line || $line == \#* ]] && continue
+            kind=
+            value=
+            extra=
+            read -r kind value extra <<< "$line"
+            if [[ -z $value || -n $extra ]] ||
+               ! _terminal9_plugin_safe_leaf "$value"; then
+                printf 'Terminal9: unsafe cleanup entry in %s\n' "$manifest" >&2
+                return 1
+            fi
+            case $kind in
+                file) bundle_files+=("$value") ;;
+                dir) bundle_dirs+=("$value") ;;
+                data) data_ids+=("$value") ;;
+                *)
+                    printf 'Terminal9: unknown cleanup entry in %s\n' \
+                        "$manifest" >&2
+                    return 1
+                    ;;
+            esac
+        done < "$manifest"
+        if (( ! header_seen )); then
+            printf 'Terminal9: empty cleanup manifest: %s\n' "$manifest" >&2
+            return 1
+        fi
+    elif [[ ${target##*/} == clientweb-terminal9.bash ]]; then
+        # Clean the known legacy ClientWeb native sidecar when upgrading old installs.
+        bundle_files+=(clientweb-native.so)
+        data_ids+=(clientweb)
+    fi
+
+    for file in "${bundle_files[@]}"; do
+        path=$persistent_dir/$file
+        if [[ -d $path && ! -L $path ]]; then
+            printf 'Terminal9: refusing to delete a directory listed as a file: %s\n' \
+                "$path" >&2
+            return 1
+        fi
+    done
+    for file in "${bundle_dirs[@]}"; do
+        path=$persistent_dir/$file
+        if [[ -e $path || -L $path ]] &&
+           [[ ! -d $path && ! -L $path ]]; then
+            printf 'Terminal9: refusing to delete a non-directory bundle path: %s\n' \
+                "$path" >&2
+            return 1
+        fi
+    done
+    if (( ${#data_ids[@]} > 0 )) && [[ -L $data_root ]]; then
+        printf 'Terminal9: refusing to follow a symlinked plugin-data directory.\n' >&2
+        return 1
+    fi
+    for file in "${data_ids[@]}"; do
+        path=$data_root/$file
+        if [[ -e $path && ! -d $path && ! -L $path ]]; then
+            printf 'Terminal9: refusing a non-directory plugin data path: %s\n' "$path" >&2
+            return 1
+        fi
+    done
+
+    printf 'Files to remove (if present):\n'
+    printf '  %s\n' "$target" "$manifest"
+    for file in "${bundle_files[@]}" "${bundle_dirs[@]}"; do
+        printf '  %s/%s\n' "$persistent_dir" "$file"
+    done
+    for file in "${data_ids[@]}"; do
+        printf '  %s/%s (including saved data)\n' "$data_root" "$file"
+    done
+    read -r -p "Permanently delete ${target##*/} and its registered files/data? [y/N] " answer
     case $answer in
         [yY]|[yY][eE][sS]) ;;
         *) printf 'Plugin deletion cancelled.\n'; return 1 ;;
     esac
-    if rm -- "$target"; then
-        printf 'Deleted %s. Its current-shell definitions remain until this pane closes.\n' \
-            "${target##*/}"
-    else
-        printf 'Terminal9: could not delete plugin: %s\n' "$target" >&2
-        return 1
-    fi
+    for file in "${bundle_files[@]}"; do
+        path=$persistent_dir/$file
+        if [[ -e $path || -L $path ]] && ! rm -f -- "$path"; then
+            printf 'Terminal9: could not delete plugin file: %s\n' "$path" >&2
+            return 1
+        fi
+    done
+    for file in "${bundle_dirs[@]}"; do
+        path=$persistent_dir/$file
+        if [[ -e $path || -L $path ]] && ! rm -rf -- "$path"; then
+            printf 'Terminal9: could not delete plugin directory: %s\n' "$path" >&2
+            return 1
+        fi
+    done
+    for file in "${data_ids[@]}"; do
+        path=$data_root/$file
+        if [[ -e $path || -L $path ]] && ! rm -rf -- "$path"; then
+            printf 'Terminal9: could not delete plugin data: %s\n' "$path" >&2
+            return 1
+        fi
+    done
+    [[ ! -e $target && ! -L $target ]] || rm -f -- "$target" || return 1
+    [[ ! -e $manifest && ! -L $manifest ]] || rm -f -- "$manifest" || return 1
+    printf 'Deleted %s and its registered files/data. Current-shell definitions remain until this pane closes.\n' \
+        "${target##*/}"
 }

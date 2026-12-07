@@ -16,7 +16,9 @@ Version 2.8.4 added a ClientWeb-specific X11 host. Version 2.8.5 gives
 ClientWeb and future graphical plugins a versioned in-process GTK plugin ABI,
 alongside the existing Bash plugin interface.
 A selected native plugin can take over the entire Terminal9 window on both X11
-and Wayland.
+and Wayland. Version 2.8.8 improves plugin upgrades and removal: updated
+launchers reload in the current pane, and `delete plugins` removes registered
+native modules, helpers, and plugin-specific configuration data.
 
 ## Install (Debian/Ubuntu amd64)
 
@@ -25,7 +27,7 @@ integration, and the privileged network broker, and declares its own
 dependencies:
 
 ```sh
-sudo apt install ./terminal9_2.8.7_amd64.deb
+sudo apt install ./terminal9_2.8.8_amd64.deb
 ```
 
 That single command installs everything and activates the network broker
@@ -50,8 +52,10 @@ the same filename, and user plugins load last. Run
 `plugin /path/to/plugin.bash` to persistently copy and load it in the current
 pane. `list plugins` shows loaded plugins, and
 `delete plugins` lets you select a persistent user plugin to remove. Deletion
-removes only that user copy; a same-named project/system plugin may still load.
-Definitions already loaded remain until the current pane closes. See
+also removes sidecar files and plugin data declared in a cleanup manifest;
+project/system copies are not removed. Definitions already loaded remain
+until the current pane closes, and native modules unload when Terminal9
+restarts. See
 [`plugins/README.md`](plugins/README.md) and `plugins/example.bash`.
 
 Native plugins are in-process GTK modules with the `terminal9-native-plugin.h`
@@ -239,7 +243,7 @@ sudo apt install build-essential pkg-config libgtk-3-dev libvte-2.91-dev \
   qemu-system-x86 qemu-utils genisoimage ca-certificates
 make
 ./terminal9
-make package   # builds terminal9_2.8.7_amd64.deb
+make package   # builds terminal9_2.8.8_amd64.deb
 ```
 
 For source installs that need the network broker without the deb, run

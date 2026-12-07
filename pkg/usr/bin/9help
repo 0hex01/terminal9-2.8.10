@@ -33,7 +33,7 @@ Commands
   9help              Show this reference
   plugin <file.bash> Copy a plugin to persistent user storage and load it now
   list plugins       Show plugin files loaded in this pane
-  delete plugins     Select a persistent user plugin to remove
+  delete plugins     Remove a user plugin and its registered bundle files
   9paste off         Skip multiline paste confirmation across Terminal9 instances
   9paste on          Restore multiline paste confirmation (the default)
   9paste status      Show the current preference

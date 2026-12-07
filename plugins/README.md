@@ -29,11 +29,32 @@ plugin /path/to/my-plugin.bash
 
 This copies the file into the user plugin directory and sources it in the
 current pane; the copy loads automatically in later panes. `list plugins`
-shows plugins loaded in the current pane. `delete plugins` presents the
-persistent user plugins for selection and confirmation. Deleting a file
-removes only the user-installed copy. A same-named project or system plugin
-may still load from its own directory. Definitions already loaded in the
-current pane remain until that pane closes.
+shows plugins loaded in the current pane. `delete plugins` presents
+persistent user plugins for selection and confirmation. It removes the
+selected launcher and any sidecar files, directories, or native-plugin data
+declared in its `<launcher>.manifest`; a launcher without a manifest removes
+only itself. Manifests use the `terminal9-plugin-cleanup-v1` format with safe,
+relative `file`/`dir` entries and plugin IDs for `data` entries. Project or
+system copies are not removed. Definitions already loaded in the current pane
+remain until that pane closes; native modules unload when Terminal9 restarts.
+
+The plugin's installer must write its cleanup manifest next to the installed
+launcher; `plugin` copies only the Bash file. For example, `my-plugin.bash.manifest`:
+
+```text
+terminal9-plugin-cleanup-v1
+file my-plugin.so
+dir my-plugin-resources
+data org.example.myplugin
+```
+
+`file` and `dir` name direct children of the user plugin directory; `data`
+names a direct child of `terminal9/plugin-data`. Paths, `.` and `..` are
+rejected. Declare only resources exclusively owned by this plugin.
+Deletion shows the registered paths before confirmation, including saved
+data. Symlinks inside a registered bundle are unlinked without following their
+targets. Source checkouts, external caches, and downloads are outside this
+manifest format and are retained.
 
 Plugins are trusted shell code and run with the same permissions and isolation
 as the pane. Do not install plugins you do not trust. Plugins are not loaded
@@ -41,7 +62,7 @@ inside the separate `9vm` guest.
 
 ## Native GTK Plugins
 
-Terminal9 2.8.7 adds a second plugin type: an in-process GTK shared module
+Terminal9 supports a second plugin type: an in-process GTK shared module
 (`*.so`) implementing the ABI in `terminal9-native-plugin.h`. Modules are
 loaded at startup from the same system, build-tree, optional, and user plugin
 directories as Bash plugins. Set `TERMINAL9_WINDOW_PLUGIN=<id>` to let that
@@ -66,9 +87,15 @@ removing a native module.
 
 ## ClientWeb
 
-ClientWeb uses the same native window ABI. Its Bash plugin builds the module
-with `make clientweb-native-plugin` and installs `clientweb-native.so` in the
-user plugin directory before launching Terminal9. `clientweb <address>` uses
-takeover mode so the full ClientWeb workspace fills the Terminal9 window, with
-its real interactive WebKit view. The old Bash plugin interface remains
-available for shell commands and can launch the native module with a target.
+ClientWeb 2.0 is maintained in its own repository:
+https://github.com/0hex01/clientweb_terminal9_plugin-2.0
+
+Install its versioned Bash launcher from a Terminal9 pane:
+
+```sh
+plugin "/path/to/clientweb-2.0-terminal9.bash"
+```
+
+The 2.0 launcher uses the CEF native plugin ID `clientweb-2.0` and removes the
+obsolete user-installed ClientWeb launcher and module as part of installation.
+Terminal9 no longer bundles the old WebKit ClientWeb launcher.

@@ -2,6 +2,7 @@
 set -e
 case "$1" in
   configure)
+    rm -f /usr/share/terminal9/plugins/clientweb-terminal9.bash
     /usr/sbin/setcap cap_sys_admin,cap_setpcap=ep /usr/libexec/terminal9-network/enter 2>/dev/null || \
       echo "terminal9: warning: could not set capabilities on enter; isolated panes will not work" >&2
     systemctl daemon-reload 2>/dev/null || true

@@ -14,8 +14,9 @@ run
 `plugin /path/to/my-plugin.bash` to install a copy persistently and load it in
 the current pane. Use `list plugins` to inspect plugins loaded in the current
 pane and `delete plugins` to select and remove a persistent user plugin.
-Deletion removes only the user copy; a same-named project/system plugin may
-still load. Definitions already loaded remain active until the current pane
+Deletion removes the user launcher and files/data registered in its cleanup
+manifest; a same-named project/system plugin may still load.
+Definitions already loaded remain active until the current pane
 closes. The Debian package includes `terminal9_hello` as an example.
 
 Plugins are trusted shell code and run with the same permissions and isolation
